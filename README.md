@@ -1,6 +1,6 @@
 # EventPlanner
 
-> **One idea, five stages, 48 versions.**  
+> **One idea, five stages, 48 versions, and one final project.**  
 > A C# learning project that grows from a small console program into a database-backed Web API.
 
 EventPlanner helps keep track of events such as weddings and other celebrations. Each event has a name, date, time, location, number of guests and notes. The idea was inspired by a real event-planning business, so the features are based on tasks an organizer might actually need.
@@ -15,11 +15,11 @@ The purpose of this repository is not just to show the final program. It also sh
 |---|---|
 | **Language** | C# |
 | **Application types** | Console application → ASP.NET Core Web API |
-| **Data storage** | In-memory collections → JSON → SQLite |
+| **Data storage** | Memory → JSON → SQLite → SQL Server |
 | **Database explored** | Dapper and Entity Framework Core |
 | **Security** | User accounts, password hashing and bearer-token authentication |
 | **API documentation** | Swagger / OpenAPI |
-| **Versions** | `milestone1` through `milestone48` |
+| **Versions** | `milestone1` through `milestone48` and `EventPlanner.Final` |
 
 ### The main idea
 
@@ -145,6 +145,7 @@ EventPlanner/
 ├── ...
 ├── milestone47/      End of Stage 04
 ├── milestone48/      Stage 05: ASP.NET Core Web API
+├── EventPlanner.Final/  Final project: SQL Server API
 └── README.md         Project guide
 ```
 
@@ -156,7 +157,6 @@ EventPlanner/
 
 - A compatible **.NET SDK** installed (the later versions were developed with .NET 10 tooling).
 - A terminal or an IDE such as JetBrains Rider / Visual Studio.
-- No external database server: the SQL versions use **SQLite**.
 
 First, check that the .NET command is available:
 
@@ -246,7 +246,7 @@ An invalid request may return `400`; a missing event or an event owned by anothe
 }
 ```
 
-The API accepts `Wedding` or `Other` as the event type. Names and locations cannot be empty, the guest count must be positive, and dates/times must use the required formats. New events must have a date within the permitted planning period.
+The API accepts `Wedding` or `Other event` as the event type. Names and locations cannot be empty, the guest count must be positive, and dates/times must use the required formats. New events must have a date within the permitted planning period.
 
 ### Test with Swagger
 
@@ -301,7 +301,7 @@ The project checks that event information is correct before saving it. It makes 
 
 ### Account security
 
-- Passwords are stored as **salted SHA256 hashes**, not readable passwords.
+- Passwords are stored securely using **PBKDF2-SHA256 with a salt**, not as plain text.
 - Login provides an access token; protected endpoints require it.
 - Events have an owner (`UserId`), and API queries are restricted to the authenticated account.
 - Requests for another user's event return `404`, rather than exposing that event's details.
@@ -343,3 +343,91 @@ This project follows a recurring pattern:
 This is the main lesson of EventPlanner: **architecture is introduced to solve problems, not simply to add more files or classes.**
 
 ---
+
+---
+
+## 08 · Final Project — SQL Server
+
+**Folder:** `EventPlanner.Final`
+
+This project continues from `milestone48`. The main idea stays the same, but the application now uses SQL Server and has more features.
+
+### What changed?
+
+- **SQL Server** replaces SQLite.
+- **EventTask** was added as the third entity.
+- Events belong to users, and tasks belong to events.
+- Controllers, services and repositories keep the code organized.
+- Users can create, update and delete events and tasks.
+- Events can be filtered by type.
+- A statistics endpoint shows the number of events, tasks and completed tasks.
+
+The API also includes registration, login, password security, validation and user ownership checks.
+
+### How the application works
+
+```text
+Swagger
+   ↓
+Controller
+   ↓
+Service
+   ↓
+Repository
+   ↓
+Entity Framework Core
+   ↓
+SQL Server
+```
+
+Each part has a different job. Controllers handle requests, services check the rules, and repositories work with the database.
+
+### How to run
+
+You need **.NET 10** and **SQL Server**. SQL Server can run through Docker.
+
+First, start SQL Server on port `1433`.
+
+The application uses a database named `EventPlannerFinal`. Its connection details are stored in .NET User Secrets, not in the source code.
+
+From the main project folder, you can save connection details using a terminal:
+
+```bash
+read -rs -p "SQL Server password: " DB_PASSWORD; echo
+
+dotnet user-secrets set "ConnectionStrings:EventPlanner" \
+  "Server=localhost,1433;Database=EventPlannerFinal;User Id=sa;Password=${DB_PASSWORD};Encrypt=True;TrustServerCertificate=True" \
+  --project EventPlanner.Final
+
+unset DB_PASSWORD
+```
+
+Then prepare the database:
+
+```bash
+dotnet tool restore
+
+dotnet ef database update \
+  --project EventPlanner.Final \
+  --startup-project EventPlanner.Final
+```
+
+Start the application:
+
+```bash
+dotnet run --project EventPlanner.Final
+```
+
+Open the address shown in the terminal and add `/swagger`.
+
+### Testing
+
+Swagger can be used to register, log in, create events and manage tasks.
+
+After logging in, user can access their own events and tasks. The API also checks incorrect input and returns HTTP responses such as `200`, `201`, `204`, `400`, `401`, `403` and `404`.
+
+The database can be checked separately to see the three tables and their relationships.
+
+### What this final project taught me
+
+I learned how to connect an ASP.NET Core API to SQL Server, work with related tables, and organize code into different layers.
